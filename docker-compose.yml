@@ -42,7 +42,8 @@ services:
     profiles: ["extra"]
     network_mode: host
     # Keeps up with upstream tool-calling fixes — Qwen models on Ollama have
-    # an active bug history there.
+    # an active bug history there, so never pin the tag on a model you drive
+    # tools with.
     pull_policy: always
     tty: true
     environment:
