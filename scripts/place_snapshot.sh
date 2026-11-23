@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Swap the live Zotero DBs with the snapshots from $ZOTERO_HOME/Zotero/.snapshot/
-# and verify. Runs ON THE REPLICA (normally over ssh from sync_library.sh)
+# and verify. Runs locally ON THE RECEIVING PEER
 # while its zotero container is stopped. The previous DB is kept as *.prev only
 # until the check passes; a failed check leaves it for the rollback.
 #
@@ -20,7 +20,7 @@ for db in zotero.sqlite zotero-mcp-vectors.sqlite; do
   if [ -f "$Z/.snapshot/$db" ]; then
     if [ -f "$Z/$db" ]; then cp -a "$Z/$db" "$Z/$db.prev"; fi
     rm -f "$Z/$db-journal" "$Z/$db-wal" "$Z/$db-shm"
-    # cp, not mv: the copy left in .snapshot is the delta base for the next rsync
+    # cp, not mv: keep the staged snapshot available for verification or retry
     cp -a "$Z/.snapshot/$db" "$Z/$db"
   fi
 done

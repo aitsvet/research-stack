@@ -523,7 +523,7 @@ from the Windows-native path:
 | JupyterLab + `jupyter-mcp-server` | `jupyter/` | Linux notebook stack |
 | LibreOffice document→Markdown (`docconv`) | `tools` profile | native LibreOffice + `SOFFICE_BIN` would substitute, but `export_paper.sh`/`unpack_archives.sh` drive the container |
 | PlantUML rendering | `tools` profile | needs a JRE + Graphviz locally to replace it |
-| Peer Zotero library sync | `scripts/sync_library.sh` | needs `rsync`, `ssh`, bash sockets, and the `zotero` container |
+| Peer Zotero library reconciliation | `scripts/zotero-sync/SKILL.md` | Python/SQLite comparison is portable; snapshot/install shell helpers require bash and the `zotero` container. Transfer verified offline snapshots through a shared channel. |
 
 Everything else — Zotero, its local API and MCP plugin, the CDP browser, the
 browser MCPs, and the Python pipeline — runs on Windows without a container.

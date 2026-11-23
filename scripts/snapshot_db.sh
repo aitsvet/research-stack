@@ -10,7 +10,7 @@
 #
 #   ./scripts/snapshot_db.sh        # snapshot into $ZOTERO_HOME/Zotero/.snapshot/
 #
-# Invoked over ssh / locally by sync_library.sh; safe to run by hand.
+# Run locally before transferring a verified offline snapshot to another peer.
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -48,7 +48,7 @@ fi
 
 # Journal rollback (first open) + integrity_check; after the rollback the
 # journal is gone and the copy is self-contained. Prints "items: N", which
-# sync_library.sh compares against the replica after the swap.
+# the operator compares against the receiving peer after the swap.
 "$PYTHON" - "$SNAP" <<'PY'
 import os, sqlite3, sys
 snap = sys.argv[1]

@@ -36,6 +36,7 @@ launched differs.
 | `ROUTES.md` | a source won't come out — host routes, bot-walls, lookup playbooks |
 | `READING.md` | how to read long primary sources without blowing the context |
 | `EXTRACT.md` | the corpus as a mirror of Zotero, and how to extract text from it |
+| `RAG.md` | turn source Markdown into a retrieval base for cited answers |
 | `CLEARANCE.md` | clearing the tracked tree and reachable history before publication |
 
 If you are an OpenCode agent, `AGENTS.md` is loaded automatically; the table
@@ -80,13 +81,13 @@ Windows path.
 
 ```
 research-stack/
-├── AGENTS.md  SETUP.md  WINDOWS.md  SCRIPTS.md  ROUTES.md  READING.md  EXTRACT.md  CLEARANCE.md
+├── AGENTS.md  SETUP.md  WINDOWS.md  SCRIPTS.md  ROUTES.md  READING.md  EXTRACT.md  RAG.md  CLEARANCE.md
 ├── docker-compose.yml          # the Linux stack (zotero + optional profiles)
 ├── user.js                     # Zotero prefs: MCP plugin + local API
 ├── requirements.txt            # Python deps for the pipeline
 ├── scripts/                    # discovery / acquisition / extraction / export toolkit
 │   ├── deck/                   # separate PPTX toolkit — read its own SKILL.md
-│   └── zotero-sync/            # peer library sync — read its own SKILL.md
+│   └── zotero-sync/            # peer library reconciliation — read its own SKILL.md
 ├── docker/                     # images and config for docconv, plantuml, ollama, zotero
 ├── opencode/  jupyter/  open-webui/   # optional AI appliances, each with its own README
 └── tests/                      # unit tests for the pure-python helpers

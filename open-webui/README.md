@@ -4,7 +4,7 @@
 сервиса `open-webui` из корневого compose стека research-stack. Здесь лежит то,
 что делает из него агента: сам пайп, установщик и пример прокси. Синхронизация
 библиотеки Zotero между серверами — отдельная, независимая от OWUI подсистема:
-SETUP.md, «Library sync between peers».
+SETUP.md, «Peer library reconciliation».
 
 ## Что в папке
 

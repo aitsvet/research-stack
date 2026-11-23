@@ -8,6 +8,7 @@
 | `WINDOWS.md` | the stack on a Windows workstation without Docker |
 | `READING.md` | как читать длинные первоисточники, не приписывая источнику лишнего |
 | `EXTRACT.md` | корпус как зеркало Zotero: извлечение текста, проверка полноты, сверка |
+| `RAG.md` | source Markdown → retrieval index → evidence-based answers |
 | `CLEARANCE.md` | clearing the tree and reachable history for publication |
 
 ## ⛔ Publication gate — every commit
@@ -44,8 +45,8 @@ selkies — it leads the desktop session that Zotero, the MCP and Chromium live 
 http://127.0.0.1:23120/mcp -t http --header "Authorization: Bearer $ZOTERO_MCP_TOKEN"`.
 Other MCPs: `playwright` (drive that Chromium), `chrome-devtools` (inspect it).
 
-Peer library sync: `scripts/sync_library.sh` on the origin — read `scripts/zotero-sync/SKILL.md`
-first. Verify a peer with `scripts/library_manifest.sh [out.md]`.
+Peer library reconciliation: read `scripts/zotero-sync/SKILL.md` first.
+Verify a peer with `scripts/library_manifest.sh [out.md]`.
 
 ## Don't waste cycles
 

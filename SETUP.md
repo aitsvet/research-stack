@@ -40,7 +40,6 @@ Container uses **`network_mode: host`** — every port the container opens is di
 | `SETUP.md` | yes | This document |
 | `scripts/launch_chromium.sh` | yes | Idempotent launcher for the in-container Chromium with CDP |
 | `scripts/apply_config.sh` | yes | Copies Zotero `user.js` into the active profile |
-| `scripts/sync_library.sh` | yes | Two-way library sync between peers — run on the origin (section below) |
 | `scripts/zotero-sync/SKILL.md` | yes | Required operating skill for peer sync, key recovery, manifests, and corpus reconciliation |
 | `scripts/snapshot_db.sh` / `place_snapshot.sh` / `merge_replica.py` | yes | Sync building blocks: crash-consistent DB snapshot, verified DB swap, three-way fast-forward classifier |
 | `scripts/library_manifest.sh` | yes | Whole-library manifest (collections + items) as markdown — post-sync verification (section below) |
@@ -175,101 +174,51 @@ instead, so the token stays out of the process list.
 | Tail Chromium logs | `docker exec zotero tail -f /tmp/chromium.log` |
 | Web UI tunnel | `ssh -L 8888:localhost:8888 <vm>` |
 
-## Library sync between peers
+## Peer library reconciliation
 
-Read `scripts/zotero-sync/SKILL.md` before operating or recovering the sync;
-this section records the architecture and configuration rationale.
+Read `scripts/zotero-sync/SKILL.md` before operating or recovering peers.
+Exchange verified offline snapshots through a shared transport, including
+cloud-storage remotes; never treat a cloud-synchronized live SQLite file as a
+multi-writer database. Account names, routes and credentials stay in local config.
 
-Any number of hosts can run this stack, each with its own AI front-end
-(Claude Code, OpenCode, Open WebUI, …) — the sync neither knows nor cares
-which. Like fast-forward-only git with a hub: one host is the **origin**,
-every other is a **replica**; peers exchange the Zotero library itself over
-ssh+rsync, no zotero.org account involved.
+Zotero item, note, attachment and collection keys are durable identities.
+Never recreate objects through MCP to reconcile peers. Keep these states outside
+the checkout, under an operator-selected backup directory:
 
-All peers may write, but a Zotero object key is durable identity: item, note,
-attachment and collection keys must never be regenerated during a sync.
-`scripts/sync_library.sh` therefore keeps two **separate** copies under
-`$SYNC_BACKUP_DIR` (set explicitly outside the checkout so a
-fresh clone keeps the base) and permits whole-snapshot fast-forwards only:
+| State | Purpose |
+|---|---|
+| Library backup and required attachments | Recovery from loss or damage |
+| Fresh pre-operation snapshot of each peer | Restore that peer without losing its later work |
+| Separate common base | Last snapshot accepted by the participating peers; comparison ancestor |
 
-| Copy | Path under `$SYNC_BACKUP_DIR` | Role |
-|---|---|---|
-| library backup | `zotero.sqlite` + `storage/` | the backup proper — what you would restore from |
-| common base | `base/zotero.sqlite` | last snapshot **both** peers accepted; the origin of the three-way comparison |
+Advancing the base does not replace the backup. An older workflow's base is not
+automatically valid after another reconciliation has advanced the library.
+Attachment retention is configured per host; a second permanent local attachment
+tree is not mandatory, but required files must have verified recovery coverage.
 
-They are independent files, not one file doing two jobs: advancing the base
-never rewrites the backup, and refreshing the backup never invalidates the base
-that classifies the next run. The base is only advanced after both peers pass,
-so until then it also serves as the origin's pre-fast-forward rollback point —
-there is no third copy.
+1. Preserve each peer's state and capture a consistent snapshot with
+   `scripts/snapshot_db.sh`, or a supported stopped-instance procedure.
+2. Transfer to staging; verify checksums and SQLite integrity on the receiving side.
+3. Run `merge_replica.py plan` against the trusted base. Accept `equal` or a proven
+   whole-snapshot fast-forward. Stop on conflict; `union` is only for its supported
+   additive case and must prove the result a fast-forward of both peers.
+4. Transfer required attachments without directory-wide deletion. Stop the exact
+   receiving Zotero instance and stage the selected snapshot in its `.snapshot/`.
+   `place_snapshot.sh` installs and checks it; it requires a stopped instance and
+   deletes `.prev` after its own check succeeds. Preserve independent rollback copies.
+5. Verify stopped snapshots, keys/payloads, attachments, live API results and
+   `scripts/library_manifest.sh [out.md]` output on all participating peers.
+6. Advance the common base only after acceptance, then restore initial running states.
 
-Run it ON the origin, once per replica:
+`empty_trash.py` is optional destructive maintenance on an offline candidate,
+not a mandatory reconciliation step. Keep its reported attachment deletions
+separate from transfer and do not remove recovery evidence automatically.
 
-1. stops zotero on the replica (its writes pause safely; the replica's MCP is
-   down for the duration) and fetches its DB; if the origin has no DB yet, it
-   transfers the replica's library wholesale and stops there (first fill);
-2. takes a crash-consistent snapshot of its own DB — `snapshot_db.sh`,
-   sub-second `docker pause` (why not the sqlite backup API — see its header);
-3. `merge_replica.py` compares origin and replica against the last common
-   snapshot. If only one peer changed—or one peer demonstrably contains every
-   change made by the other—that exact snapshot wins. Independent changes stop
-   before mutation with a report in `.sync/plan.json`;
-4. if the replica wins, pulls its storage and installs its exact DB on the
-   origin; then pushes the winning snapshot back with compressed,
-   partial-transfer-preserving `rsync --delete` (storage, styles,
-   translators + the `.zotero/` profile carrying the MCP plugin);
-   `place_snapshot.sh` on the replica swaps the DB, checks integrity and item
-   count, and the replica's container starts again — or is left stopped if
-   the check fails.
-
-No objects are replayed through MCP and no key map is created. A conflict is
-resolved outside this script (manual choice or Zotero native sync), followed
-by another run once the peers agree. When both peers only added objects,
-`merge_replica.py union` builds the key-preserving union offline and proves it
-a fast-forward of both; `empty_trash.py` empties the trash in such an offline
-copy. `place_snapshot.sh` keeps the replaced live DB as `zotero.sqlite.prev`
-only until its check passes. Upgrading from the older layout? Copy the last
-common base (formerly `.sync/base/zotero.sqlite`) to
-`$SYNC_BACKUP_DIR/base/zotero.sqlite` once, or the next run finds none and
-correctly refuses to guess a direction.
-
-```bash
-SYNC_REPLICA=user@peer ./scripts/sync_library.sh --dry-run   # plan + volumes
-SYNC_REPLICA=user@peer ./scripts/sync_library.sh
-```
-
-Access is the ordinary ssh key the origin already uses to reach the peer
-(override with `SYNC_SSH_KEY`; prefer a jump host with `SYNC_SSH_JUMP`). If the
-preferred jump is unavailable, the default fallback retries through the peer's
-ordinary `~/.ssh/config` route; set `SYNC_SSH_FALLBACK_JUMP` to a second jump,
-or to an empty value to disable fallback. These non-secret route preferences
-may live in the gitignored `.env` or `.sync/config.env`. The sync selects a route once, keeps one SSH
-connection alive across its rsync calls, retries the initial connection, and
-resumes an interrupted SQLite download through rsync's checksum-verified delta
-algorithm; override the default 15-minute control lifetime with
-`SYNC_SSH_PERSIST`. Several replicas — one run per peer;
-overlapping runs are serialized by flock. Cron on the origin, one line per
-peer (daily at 04:17; the replica's zotero is down during its window):
-
-```
-17 4 * * * SYNC_REPLICA=user@peer $HOME/research-stack/scripts/sync_library.sh >>$HOME/research-stack/sync.log 2>&1
-```
-
-The first fill transfers the whole storage and establishes the three-way base;
-later runs are deltas. Bring a
-new peer's zotero container up only AFTER its first fill — a freshly created
-empty DB against a full peer aborts the sync (the script explains what to
-remove).
-
-Verifying a sync: `scripts/library_manifest.sh [out.md]` (any peer; default
-stdout; `ZOTERO_API` overrides `http://localhost:23119/api/users/0` — it reads
-Zotero's local API on :23119, not the MCP plugin) dumps the entire library as
-deterministic, diff-friendly markdown: every collection with its path and
-count, every top-level item with key, type, creators, year and child
-attachment/note tallies, plus unfiled and trash. Generate it on one peer,
-ship the file (or keep it in a synced repo), regenerate on the other peer
-after its sync window — a clean `diff` means the libraries match
-key-for-key.
+`library_manifest.sh` reads the local API (`ZOTERO_API`, default
+`http://localhost:23119/api/users/0`), not the MCP plugin. Its deterministic
+Markdown covers collections, top-level items, keys, metadata and child counts,
+unfiled items and trash. Matching manifests corroborate reconciliation; they do
+not alone prove every database field or attachment byte is identical.
 
 ## What each MCP is good for
 
