@@ -22,16 +22,31 @@ OpenAI-compatible endpoint, `CHANDRA_URL`; best on handwriting, layouts and
 Arabic, but seconds per image, needs a GPU box, and it can substitute a word
 that looks alike — which in a retrieval query changes the meaning, so prefer it
 only when the cheaper engines are visibly wrong), or `auto` (tesseract when
-installed, else indra, else chandra). The screenshot needs one of grim
-(Wayland), maim/scrot/gnome-screenshot (X11) or ImageMagick `import`.
+installed, else indra, else chandra). The screenshot needs one of the silent
+GNOME Wayland helper, grim (Wayland), maim/scrot/gnome-screenshot (X11) or
+ImageMagick `import`.
 
 Region defaults to the whole screen. `capture` picks the first backend that
-exists; `--backend` forces one.
+works; `--backend` forces one (`silent` is the flash-free GNOME path).
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile
 
+SILENT_SHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "screenshot_silent.py")
+
 def have(cmd):
     return shutil.which(cmd) is not None
+
+def capture_silent(path):
+    """Full-screen grab through the Shell with the shutter flash off.
+
+    Needs PyGObject, which lives in the system Python rather than this repo's
+    venv, so the helper runs under /usr/bin/python3."""
+    py = "/usr/bin/python3"
+    if not (os.path.exists(SILENT_SHOT) and os.path.exists(py)):
+        return False
+    r = subprocess.run([py, SILENT_SHOT, path], capture_output=True, text=True)
+    return r.returncode == 0 and os.path.exists(path)
 
 def parse_region(s):
     if not s:
@@ -45,9 +60,13 @@ def parse_region(s):
 def capture(path, region=None, backend="auto"):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     geom = "%d,%d %dx%d" % region if region else None
+    cmd = None
     crop = ""
-    # grim wants a geometry string; maim/scrot/import want x,y,w,h or a crop afterwards
-    if backend in ("auto", "grim") and have("grim"):
+    # The silent GNOME path is compositor-native and has no shutter animation;
+    # grim is kept for other Wayland compositors, the rest are X11 fallbacks.
+    if backend in ("auto", "silent") and capture_silent(path):
+        crop = "silent"
+    elif backend in ("auto", "grim") and have("grim"):
         cmd = ["grim"] + (["-g", geom] if geom else []) + [path]
     elif backend in ("auto", "maim") and have("maim"):
         cmd = ["maim"] + (["-g", "%d,%d,%d,%d" % region] if region else []) + [path]
@@ -62,10 +81,12 @@ def capture(path, region=None, backend="auto"):
                else ["magick", "import", "-window", "root", path])
         crop = "magick"
     else:
-        sys.exit("no screenshot tool found: install grim (Wayland) or maim/scrot (X11)")
-    rc = subprocess.call(cmd)
-    if rc != 0:
-        sys.exit(f"{cmd[0]} failed with {rc}")
+        sys.exit("no screenshot tool found: install gnome-screenshot (Wayland) "
+                 "or grim/maim/scrot (X11)")
+    if cmd is not None:
+        rc = subprocess.call(cmd)
+        if rc != 0:
+            sys.exit(f"{cmd[0]} failed with {rc}")
     if crop and region:
         from PIL import Image
         im = Image.open(path)
