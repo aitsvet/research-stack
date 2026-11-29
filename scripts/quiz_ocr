@@ -1,0 +1,14 @@
+#!/bin/bash
+# Capture the visible desktop without a flash and print its OCR text.
+set -euo pipefail
+if (( $# != 0 )); then
+    echo 'Usage: quiz_ocr' >&2
+    exit 2
+fi
+scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+shot_dir=$(mktemp -d)
+shot="$shot_dir/screen.png"
+trap 'rm -f -- "$shot"; rmdir -- "$shot_dir"' EXIT
+PYTHONPATH=/usr/lib/python3/dist-packages "$scripts/../.venv/bin/python" \
+    "$scripts/screenshot_silent.py" "$shot"
+tesseract "$shot" stdout -l rus+eng --psm 11
