@@ -23,6 +23,8 @@ services:
       # Server-side values override saved browser settings.
       - SELKIES_MANUAL_WIDTH=${SELKIES_WIDTH:-1024}
       - SELKIES_MANUAL_HEIGHT=${SELKIES_HEIGHT:-768}
+      # Keep reconnecting clients from overriding the desktop's 1× scale.
+      - SELKIES_SCALING_DPI=${SELKIES_DPI:-96}
       - SELKIES_ENCODER=x264enc
       - SELKIES_FRAMERATE=${SELKIES_FPS:-15}
       - SELKIES_ENABLE_RATE_CONTROL=true
