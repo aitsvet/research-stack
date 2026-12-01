@@ -21,6 +21,9 @@ PROXY=${CHROMIUM_PROXY:-}
 PROXY_FLAG=""
 [ -n "$PROXY" ] && PROXY_FLAG="--proxy-server=$PROXY"
 
+OZONE=${CHROMIUM_OZONE_PLATFORM:-x11}
+case "$OZONE" in x11|wayland) ;; *) echo 'Expected x11 or wayland' >&2; exit 2 ;; esac
+
 docker exec "$CONTAINER" bash -c "pkill -f 'user-data-dir=$DATA_DIR' || true; sleep 2; rm -f $DATA_DIR/SingletonLock $DATA_DIR/SingletonCookie $DATA_DIR/SingletonSocket" 2>/dev/null || true
 
 # Bypass the linuxserver wrapper (/usr/bin/chromium) — it hardcodes
@@ -29,7 +32,7 @@ docker exec "$CONTAINER" bash -c "pkill -f 'user-data-dir=$DATA_DIR' || true; sl
 # normal resizable window.
 docker exec -u 1000 -d "$CONTAINER" bash -c "
   export XDG_RUNTIME_DIR=/config/.XDG
-  export WAYLAND_DISPLAY=\$(ls /config/.XDG/wayland-* 2>/dev/null | grep -v lock | head -1 | xargs -r basename)
+  export WAYLAND_DISPLAY=\$(find /config/.XDG -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | sort | head -1)
   [ -z \"\$WAYLAND_DISPLAY\" ] && export WAYLAND_DISPLAY=wayland-1
   # X display drifts across container restarts (:0 vs :1) — detect the live one
   # from the running Xwayland, fall back to the newest socket, then :0.
@@ -38,7 +41,7 @@ docker exec -u 1000 -d "$CONTAINER" bash -c "
   [ -z \"\$DISP\" ] && DISP=:0
   export DISPLAY=\$DISP
   exec /usr/bin/chromium-real \
-    --ozone-platform=x11 \
+    --ozone-platform=$OZONE \
     --no-first-run \
     --no-default-browser-check \
     --no-sandbox \
