@@ -36,6 +36,10 @@ docker compose up -d             # zotero only; the rest sits behind the `extra`
 ./scripts/launch_chromium.sh     # CDP does not come up on its own — re-run after every restart
 ```
 
+On a host where the container stack is off limits, the same CDP comes from stock Google Chrome:
+`./scripts/launch_chrome.sh` (docker-free counterpart, `CHROME_HEADLESS=1` for headless). Both
+browser MCPs only need the endpoint.
+
 Loopback-only ports: **8888** Zotero UI (Selkies), **23120** Zotero MCP, **9222** Chromium CDP,
 **8082** selkies websocket (`network_mode: host`; pinning details in `SETUP.md`). Never disable
 selkies — it leads the desktop session that Zotero, the MCP and Chromium live in. Never launch
